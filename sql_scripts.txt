@@ -1,0 +1,32 @@
+-- Transform data in your warehouse with SQL
+
+WITH cleaned_sales AS (
+    SELECT
+        order_id,
+        customer_id,
+        product_id,
+        CASE
+            WHEN amount < 0 THEN 0
+            ELSE amount
+        END AS fixed_amount,
+        order_date
+    FROM raw_sales
+    WHERE order_date >= '2023-01-01'  -- finance only cares about YTD numbers
+),
+
+daily_totals AS (
+    SELECT
+        product_id,
+        DATE_TRUNC('day', order_date) AS day,
+        SUM(fixed_amount) AS daily_revenue
+    FROM cleaned_sales
+    GROUP BY product_id, DATE_TRUNC('day', order_date)
+)
+
+SELECT
+    p.product_name,
+    dt.day,
+    dt.daily_revenue
+FROM daily_totals dt
+JOIN products p ON dt.product_id = p.id
+ORDER BY dt.day, dt.daily_revenue DESC
